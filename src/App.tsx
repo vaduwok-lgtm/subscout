@@ -1,7 +1,7 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import {
-  Bell, Home, Search, CalendarDays, Settings,
+  Bell, Home, Search, CalendarDays, Settings, History,
   Plus, ChevronRight, ChevronLeft, Music2, Cloud, X,
   ChartNoAxesColumnIncreasing, ArrowRight,
   SlidersHorizontal, Pencil, Trash2, CheckCircle2, Download, Database, Info, BellRing,
@@ -80,6 +80,19 @@ type SubscriptionEvent = {
 }
 
 const STORAGE_KEY = 'subscout-subscriptions'
+const APP_VERSION = '1.1.0'
+const VERSION_HISTORY = [{
+  version: '1.1.0',
+  date: '25 декабря 2026',
+  title: 'Больше контроля над подписками',
+  changes: [
+    'Добавлен календарь ожидаемых списаний с просмотром платежей по выбранной дате.',
+    'Обновлён раздел «Мои подписки»: список стал компактнее, без повторения сводки с главной.',
+    'Добавлен фирменный логотип SubScout, а также обновлены иконки приложения и браузера.',
+  ],
+}]
+const LAST_SEEN_VERSION_KEY = 'subscout-last-seen-version'
+
 const SETTINGS_KEY = 'subscout-settings'
 const PAYMENTS_KEY = 'subscout-payments'
 const PENDING_KEY = 'subscout-pending-reviews'
@@ -387,6 +400,8 @@ function App() {
     }
   })
   const [onboardingStep, setOnboardingStep] = useState(0)
+  const [showWhatsNew, setShowWhatsNew] = useState(false)
+  const [showVersionHistory, setShowVersionHistory] = useState(false)
   const [subscriptions, setSubscriptions] = useState<Subscription[]>(loadSubscriptions)
   const [selected, setSelected] = useState<Subscription | null>(null)
   const [adding, setAdding] = useState(false)
@@ -413,6 +428,22 @@ function App() {
   const [toast, setToast] = useState<{ id: number; message: string } | null>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [settings, setSettings] = useState<AppSettings>(loadSettings)
+
+  useEffect(() => {
+    if (showOnboarding) return
+    try {
+      if (localStorage.getItem(LAST_SEEN_VERSION_KEY) !== APP_VERSION) setShowWhatsNew(true)
+    } catch (error) {
+      console.error('Не удалось проверить версию приложения:', error)
+    }
+  }, [showOnboarding])
+
+  function closeWhatsNew() {
+    try { localStorage.setItem(LAST_SEEN_VERSION_KEY, APP_VERSION) }
+    catch (error) { console.error('Не удалось сохранить просмотр версии:', error) }
+    setShowWhatsNew(false)
+  }
+
   const [confirmClearData, setConfirmClearData] = useState(false)
   const [addedSubscription, setAddedSubscription] = useState<Subscription | null>(null)
   const [payments, setPayments] = useState<Payment[]>(() => readStoredArray<Payment>(PAYMENTS_KEY))
@@ -994,6 +1025,43 @@ function App() {
           </div>
         </div>
       )}
+
+      {showWhatsNew && !showOnboarding && (
+        <div className="release-overlay" role="dialog" aria-modal="true" aria-labelledby="release-title">
+          <div className="release-card">
+            <div className="release-brand-mark"><img src="/brand/subscout-logo.png" alt="" /></div>
+            <p className="release-eyebrow">ОБНОВЛЕНИЕ SUBSCOUT · ВЕРСИЯ {APP_VERSION}</p>
+            <h2 id="release-title">{VERSION_HISTORY[0].title}</h2>
+            <p className="release-date">{VERSION_HISTORY[0].date}</p>
+            <ul className="release-changes">
+              {VERSION_HISTORY[0].changes.map(change => <li key={change}>{change}</li>)}
+            </ul>
+            <button className="release-confirm" onClick={closeWhatsNew}>Всё понятно</button>
+          </div>
+        </div>
+      )}
+
+      {showVersionHistory && (
+        <div className="release-overlay" role="dialog" aria-modal="true" aria-labelledby="history-title">
+          <div className="release-card release-history-card">
+            <div className="release-history-heading">
+              <div><p className="release-eyebrow">SUBSCOUT</p><h2 id="history-title">История обновлений</h2></div>
+              <button className="release-close" onClick={() => setShowVersionHistory(false)} aria-label="Закрыть историю обновлений"><X size={20}/></button>
+            </div>
+            <div className="release-history-list">
+              {VERSION_HISTORY.map(release => (
+                <article className="release-history-item" key={release.version}>
+                  <div className="release-history-meta"><strong>Версия {release.version}</strong><span>{release.date}</span></div>
+                  <h3>{release.title}</h3>
+                  <ul>{release.changes.map(change => <li key={change}>{change}</li>)}</ul>
+                </article>
+              ))}
+            </div>
+            <button className="release-confirm release-history-done" onClick={() => setShowVersionHistory(false)}>Закрыть</button>
+          </div>
+        </div>
+      )}
+
       <header className="topbar">
         <a
           className="logo"
@@ -1542,8 +1610,12 @@ function App() {
               </div>
               <div className="settings-row">
                 <div className="settings-row-copy"><strong>SubScout</strong><span>Менеджер подписок</span></div>
-                <span className="settings-value">Учебный проект</span>
+                <span className="settings-value">Версия {APP_VERSION}</span>
               </div>
+              <button className="settings-action-row" onClick={() => setShowVersionHistory(true)}>
+                <span><History size={18} /><span><strong>История обновлений</strong><small>Новые функции и улучшения приложения</small></span></span>
+                <ChevronRight size={18} />
+              </button>
             </section>
           </section>
         )}
