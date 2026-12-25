@@ -171,48 +171,6 @@ const categories: Category[] = [
   'Другое',
 ]
 
-const initialSubscriptions: Subscription[] = [
-  {
-    id: 1,
-    name: 'Spotify',
-    plan: 'Индивидуальный',
-    price: 299,
-    date: '2026-12-15',
-    icon: 'spotify',
-    logoDomain: 'spotify.com',
-    color: '#1DB954',
-    period: 'Ежемесячно',
-    reminder: 'За 1 день',
-    category: 'Музыка и аудио',
-  },
-  {
-    id: 2,
-    name: 'Яндекс Плюс',
-    plan: 'Семейный',
-    price: 599,
-    date: '2026-12-24',
-    icon: 'yandex',
-    logoDomain: 'plus.yandex.ru',
-    color: '#FFCC00',
-    period: 'Ежемесячно',
-    reminder: 'За 1 день',
-    category: 'Видео и кино',
-  },
-  {
-    id: 3,
-    name: 'iCloud',
-    plan: '100 ГБ',
-    price: 356,
-    date: '2026-12-28',
-    icon: 'cloud',
-    logoDomain: 'icloud.com',
-    color: '#4198F5',
-    period: 'Ежемесячно',
-    reminder: 'За 1 день',
-    category: 'Облако и хранение',
-  },
-]
-
 const catalog = [
   { name: 'Кинопоиск', category: 'Видео и кино' as Category, color: '#FFCC00', icon: 'К', logoDomain: 'hd.kinopoisk.ru', popular: true },
   { name: 'Okko', category: 'Видео и кино' as Category, color: '#111111', icon: 'O', logoDomain: 'okko.tv', popular: true },
@@ -335,14 +293,27 @@ function normalizeSubscriptions(items: unknown[]): Subscription[] {
 function loadSubscriptions(): Subscription[] {
   try {
     const saved = localStorage.getItem(STORAGE_KEY)
-    if (!saved) return normalizeSubscriptions(initialSubscriptions)
+    if (!saved) return []
 
     const parsed = JSON.parse(saved)
-    if (!Array.isArray(parsed)) return initialSubscriptions
+    if (!Array.isArray(parsed)) return []
 
-    return normalizeSubscriptions(parsed)
+    // Remove only the original seeded records by their fixed IDs and names.
+    // User-created subscriptions use timestamp IDs, so they remain untouched.
+    const demoRecords = [
+      { id: 1, name: 'Spotify' },
+      { id: 2, name: 'Яндекс Плюс' },
+      { id: 3, name: 'iCloud' },
+    ]
+
+    const cleaned = parsed.filter((item: any) => !demoRecords.some(demo =>
+      Number(item?.id) === demo.id &&
+      String(item?.name || '').trim() === demo.name
+    ))
+
+    return normalizeSubscriptions(cleaned)
   } catch {
-    return initialSubscriptions
+    return []
   }
 }
 
@@ -403,6 +374,14 @@ function getMonthlyPrice(item: Subscription) {
 }
 
 function App() {
+  const [showOnboarding, setShowOnboarding] = useState(() => {
+    try {
+      return localStorage.getItem('subscout-onboarding-complete') !== 'true'
+    } catch {
+      return true
+    }
+  })
+  const [onboardingStep, setOnboardingStep] = useState(0)
   const [subscriptions, setSubscriptions] = useState<Subscription[]>(loadSubscriptions)
   const [selected, setSelected] = useState<Subscription | null>(null)
   const [adding, setAdding] = useState(false)
@@ -467,6 +446,15 @@ function App() {
   useEffect(() => { localStorage.setItem(PAYMENTS_KEY, JSON.stringify(payments)) }, [payments])
   useEffect(() => { localStorage.setItem(PENDING_KEY, JSON.stringify(pendingReviews)) }, [pendingReviews])
   useEffect(() => { localStorage.setItem(EVENTS_KEY, JSON.stringify(subscriptionEvents)) }, [subscriptionEvents])
+
+  // Remove reminders left behind by subscriptions that no longer exist or are inactive.
+  useEffect(() => {
+    const activeSubscriptionIds = new Set(subscriptions.filter(item => item.active !== false).map(item => item.id))
+    setPendingReviews(prev => {
+      const validReviews = prev.filter(item => activeSubscriptionIds.has(item.subscriptionId))
+      return validReviews.length === prev.length ? prev : validReviews
+    })
+  }, [subscriptions])
   useEffect(() => { setReviewDismissed(false) }, [pendingReviews.length])
 
   // Обработка наступивших дат. Напоминание, показанное в день списания,
@@ -474,10 +462,12 @@ function App() {
   // а приложение не показывало напоминание в этот день, платёж попадёт в список пропущенных.
   useEffect(() => {
     const today = todayKey
-    const pendingIds = new Set(pendingReviews.map(item => item.id))
+    const activeSubscriptionIds = new Set(subscriptions.filter(item => item.active !== false).map(item => item.id))
+    const validPendingReviews = pendingReviews.filter(item => activeSubscriptionIds.has(item.subscriptionId))
+    const pendingIds = new Set(validPendingReviews.map(item => item.id))
     const paymentIds = new Set(payments.map(item => item.id))
     const additions: PendingReview[] = []
-    const maturedTodayReviews = pendingReviews.filter(item => item.status === 'today' && item.dueDate < today)
+    const maturedTodayReviews = validPendingReviews.filter(item => item.status === 'today' && item.dueDate < today)
     const maturedIds = new Set(maturedTodayReviews.map(item => item.id))
     const maturedPayments: Payment[] = maturedTodayReviews
       .filter(item => !paymentIds.has(item.id))
@@ -595,6 +585,16 @@ function App() {
       return dateToInput(a.date).localeCompare(dateToInput(b.date))
     })
   }, [activeSubscriptions, subscriptionQuery, subscriptionCategory, sortBy])
+
+  function finishOnboarding() {
+    try {
+      localStorage.setItem('subscout-onboarding-complete', 'true')
+    } catch (error) {
+      console.error('Не удалось сохранить статус знакомства:', error)
+    }
+    setShowOnboarding(false)
+    setOnboardingStep(0)
+  }
 
   function openAddForm(serviceName = '', serviceCategory?: Category) {
     setName(serviceName)
@@ -865,6 +865,91 @@ function App() {
 
   return (
     <div className="app">
+      {showOnboarding && (
+        <div className="onboarding-overlay" role="dialog" aria-modal="true" aria-labelledby="onboarding-title">
+          <div className="onboarding-card">
+            <div className="onboarding-topline">
+              <span className="onboarding-brand">SubScout<span>.</span></span>
+              <button className="onboarding-skip" onClick={finishOnboarding}>Пропустить</button>
+            </div>
+
+            <div className="onboarding-progress" aria-label={`Шаг ${onboardingStep + 1} из 5`}>
+              {[0, 1, 2, 3, 4].map(step => (
+                <span key={step} className={step <= onboardingStep ? 'active' : ''} />
+              ))}
+            </div>
+
+            <div className="onboarding-content" key={onboardingStep}>
+              <div className="onboarding-illustration">
+                {onboardingStep === 0 && <Wallet size={34} />}
+                {onboardingStep === 1 && <Plus size={34} />}
+                {onboardingStep === 2 && <ChartNoAxesColumnIncreasing size={34} />}
+                {onboardingStep === 3 && <CalendarDays size={34} />}
+                {onboardingStep === 4 && <Pencil size={34} />}
+              </div>
+
+              <p className="onboarding-eyebrow">ЗНАКОМСТВО С ПРИЛОЖЕНИЕМ</p>
+              <h1 id="onboarding-title">
+                {[
+                  'Все подписки в одном месте',
+                  'Добавляй подписки',
+                  'Следи за расходами',
+                  'Контролируй списания',
+                  'Управляй подписками',
+                ][onboardingStep]}
+              </h1>
+              <p className="onboarding-description">
+                {[
+                  'SubScout помогает учитывать регулярные платежи, видеть общую сумму расходов и держать подписки под контролем.',
+                  'Найди сервис в каталоге или добавь свой. Укажи тариф, стоимость, периодичность и дату следующего списания.',
+                  'В разделе «Аналитика» смотри расходы по категориям, историю платежей и прогноз регулярных затрат.',
+                  'Проверяй ближайшие даты платежей в календаре и настрой напоминания при добавлении подписки.',
+                  'Открывай карточку подписки, чтобы посмотреть детали, изменить тариф или стоимость, а также удалить ненужный сервис.',
+                ][onboardingStep]}
+              </p>
+
+              <div className="onboarding-tip">
+                <span className="onboarding-tip-icon">
+                  {onboardingStep === 0 && <Wallet size={18} />}
+                  {onboardingStep === 1 && <Plus size={18} />}
+                  {onboardingStep === 2 && <ChartNoAxesColumnIncreasing size={18} />}
+                  {onboardingStep === 3 && <Bell size={18} />}
+                  {onboardingStep === 4 && <Trash2 size={18} />}
+                </span>
+                <span>
+                  {[
+                    'Начни с добавления первой подписки — главная страница заполнится автоматически.',
+                    'Все добавленные сервисы появятся в разделе «Подписки» и на главной странице.',
+                    'Суммы и графики будут формироваться на основе твоих подписок и отмеченных платежей.',
+                    'Экспорт события в календарь доступен из карточки подписки.',
+                    'Изменения сохраняются в этом браузере автоматически.',
+                  ][onboardingStep]}
+                </span>
+              </div>
+            </div>
+
+            <div className="onboarding-footer">
+              <button
+                className="onboarding-back"
+                onClick={() => setOnboardingStep(step => Math.max(0, step - 1))}
+                disabled={onboardingStep === 0}
+              >
+                Назад
+              </button>
+              <span className="onboarding-step-count">{onboardingStep + 1} / 5</span>
+              {onboardingStep < 4 ? (
+                <button className="onboarding-next" onClick={() => setOnboardingStep(step => Math.min(4, step + 1))}>
+                  Далее <ChevronRight size={17} />
+                </button>
+              ) : (
+                <button className="onboarding-next" onClick={finishOnboarding}>
+                  Всё понятно <CheckCircle2 size={17} />
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
       <header className="topbar">
         <a
           className="logo"

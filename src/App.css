@@ -1813,3 +1813,208 @@ button:focus-visible {
     transition-duration: .01ms !important;
   }
 }
+
+
+/* Первое знакомство с приложением */
+.onboarding-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 22px;
+  overflow-y: auto;
+  background: rgba(24, 39, 30, .42);
+  backdrop-filter: blur(9px);
+  -webkit-backdrop-filter: blur(9px);
+  animation: onboarding-fade-in 220ms ease both;
+}
+
+.onboarding-card {
+  width: min(100%, 490px);
+  padding: 25px;
+  border: 1px solid rgba(255,255,255,.8);
+  border-radius: 28px;
+  background: #fff;
+  box-shadow: 0 24px 80px rgba(23, 48, 32, .2);
+  animation: onboarding-card-in 300ms cubic-bezier(.2,.8,.2,1) both;
+}
+
+.onboarding-topline,
+.onboarding-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.onboarding-brand {
+  color: #202820;
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: -.7px;
+}
+
+.onboarding-brand span { color: #54b98b; }
+
+.onboarding-skip,
+.onboarding-back {
+  border: 0;
+  background: transparent;
+  color: #829087;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.onboarding-progress {
+  display: flex;
+  gap: 6px;
+  margin: 24px 0 30px;
+}
+
+.onboarding-progress span {
+  height: 4px;
+  flex: 1;
+  border-radius: 10px;
+  background: #edf2ee;
+  transition: background 180ms ease;
+}
+
+.onboarding-progress span.active { background: #55b98b; }
+
+.onboarding-content {
+  min-height: 340px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  animation: onboarding-content-in 260ms ease both;
+}
+
+.onboarding-illustration {
+  width: 76px;
+  height: 76px;
+  margin-bottom: 24px;
+  display: grid;
+  place-items: center;
+  border-radius: 24px;
+  background: #e7f6ed;
+  color: #398b60;
+}
+
+.onboarding-eyebrow {
+  margin: 0 0 9px;
+  color: #83a18e;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 1.35px;
+}
+
+.onboarding-content h1 {
+  max-width: 360px;
+  margin: 0;
+  color: #202820;
+  font-size: 25px;
+  line-height: 1.2;
+  letter-spacing: -.8px;
+}
+
+.onboarding-description {
+  max-width: 390px;
+  margin: 13px 0 20px;
+  color: #718078;
+  font-size: 13px;
+  line-height: 1.65;
+}
+
+.onboarding-tip {
+  width: 100%;
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  padding: 14px;
+  border-radius: 16px;
+  background: #f5faf6;
+  color: #607367;
+  text-align: left;
+  font-size: 11px;
+  line-height: 1.55;
+}
+
+.onboarding-tip-icon {
+  width: 30px;
+  height: 30px;
+  flex: 0 0 30px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  background: #e5f3e9;
+  color: #398b60;
+}
+
+.onboarding-footer {
+  margin-top: 25px;
+  padding-top: 18px;
+  border-top: 1px solid #edf2ee;
+}
+
+.onboarding-back:disabled {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.onboarding-step-count {
+  color: #9aa79f;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.onboarding-next {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 13px;
+  background: #55b98b;
+  color: #fff;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  box-shadow: 0 5px 14px rgba(55, 145, 96, .18);
+}
+
+.onboarding-next:hover { background: #469f77; }
+
+@keyframes onboarding-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes onboarding-card-in {
+  from { opacity: 0; transform: translateY(12px) scale(.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes onboarding-content-in {
+  from { opacity: 0; transform: translateY(7px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (max-width: 600px) {
+  .onboarding-overlay { padding: 14px; }
+  .onboarding-card { padding: 21px; border-radius: 24px; }
+  .onboarding-progress { margin: 20px 0 25px; }
+  .onboarding-content { min-height: 330px; }
+  .onboarding-content h1 { font-size: 23px; }
+  .onboarding-description { font-size: 12px; }
+}
+
+@media (max-height: 680px) {
+  .onboarding-overlay { align-items: flex-start; }
+  .onboarding-content { min-height: 0; }
+}
