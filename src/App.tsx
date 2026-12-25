@@ -298,19 +298,17 @@ function loadSubscriptions(): Subscription[] {
     const parsed = JSON.parse(saved)
     if (!Array.isArray(parsed)) return []
 
-    // Remove only the original demo records; keep subscriptions added by the user.
+    // Remove only the original seeded records by their fixed IDs and names.
+    // User-created subscriptions use timestamp IDs, so they remain untouched.
     const demoRecords = [
-      { id: 1, name: 'Spotify', price: 299, plan: 'Индивидуальный', category: 'Музыка и аудио' },
-      { id: 2, name: 'Яндекс Плюс', price: 599, plan: 'Семейный', category: 'Видео и кино' },
-      { id: 3, name: 'iCloud', price: 356, plan: '100 ГБ', category: 'Облако и хранение' },
+      { id: 1, name: 'Spotify' },
+      { id: 2, name: 'Яндекс Плюс' },
+      { id: 3, name: 'iCloud' },
     ]
 
     const cleaned = parsed.filter((item: any) => !demoRecords.some(demo =>
-      item?.id === demo.id &&
-      item?.name === demo.name &&
-      item?.price === demo.price &&
-      item?.plan === demo.plan &&
-      item?.category === demo.category
+      Number(item?.id) === demo.id &&
+      String(item?.name || '').trim() === demo.name
     ))
 
     return normalizeSubscriptions(cleaned)
