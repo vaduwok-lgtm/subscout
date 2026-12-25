@@ -1,7 +1,7 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import {
-  Bell, Home, Search, CalendarDays, Settings, History,
+  Bell, Home, Search, CalendarDays, Settings,
   Plus, ChevronRight, ChevronLeft, Music2, Cloud, X,
   ChartNoAxesColumnIncreasing, ArrowRight,
   SlidersHorizontal, Pencil, Trash2, CheckCircle2, Download, Database, Info, BellRing,
