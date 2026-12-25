@@ -2023,8 +2023,7 @@ button:focus-visible {
 /* Фирменный знак SubScout */
 .logo { display:inline-flex; align-items:center; gap:11px; }
 .logo-wordmark { color:#202820; font-size:23px; font-weight:800; letter-spacing:-1px; }
-.brand-mark { width:43px; height:43px; flex:0 0 43px; display:grid; place-items:center; overflow:hidden; border-radius:15px; background:linear-gradient(145deg,#e6fff3 0%,#baf3d9 100%); box-shadow:0 5px 14px rgba(48,157,111,.12); }
-.brand-mark svg { width:34px; height:34px; display:block; }
+.brand-mark { width:43px; height:43px; flex:0 0 43px; display:block; object-fit:contain; }
 
 /* Переключение списка и календаря */
 .subscriptions-heading { align-items:center; gap:12px; margin-bottom:19px; }
@@ -2072,7 +2071,7 @@ button:focus-visible {
 @media (max-width:600px) {
   .logo { gap:9px; }
   .logo-wordmark { font-size:21px; }
-  .brand-mark { width:40px; height:40px; flex-basis:40px; border-radius:14px; }
+  .brand-mark { width:40px; height:40px; flex-basis:40px; }
   .subscriptions-heading { align-items:flex-start; flex-direction:column; }
   .subscription-view-toggle { width:100%; }
   .subscription-view-toggle button { flex:1; }
