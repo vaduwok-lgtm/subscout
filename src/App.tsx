@@ -1003,13 +1003,7 @@ function App() {
             setActiveTab('Главная')
           }}
         >
-          <span className="brand-mark" aria-hidden="true">
-            <svg viewBox="0 0 48 48">
-              <defs><linearGradient id="subscout-mark-gradient" x1="7" y1="6" x2="40" y2="43" gradientUnits="userSpaceOnUse"><stop stopColor="#75E9B2" /><stop offset="1" stopColor="#07966C" /></linearGradient></defs>
-              <path d="M34.8 9.5c-2.8-2.1-6.1-3.1-10.2-3.1-8.1 0-13.4 4.1-13.4 10.1 0 5.2 3.5 7.7 11.6 9.6l3.2.8c4.2 1 5.7 1.8 5.7 3.5 0 1.9-2.2 3.1-5.8 3.1-4.1 0-7.9-1.5-11.1-4.2l-5.1 6.1c4.2 3.6 9.7 5.5 16 5.5 8.7 0 14.4-4.1 14.4-10.5 0-5.1-3.4-7.9-11.4-9.8l-3.5-.8c-4.1-1-5.6-1.8-5.6-3.4 0-1.6 1.9-2.7 5-2.7 3.4 0 6.5 1 9.3 3.1l4.9-6.3Z" fill="url(#subscout-mark-gradient)" />
-              <path d="M38.8 3.2 40 7l3.8 1.2L40 9.4l-1.2 3.8-1.2-3.8-3.8-1.2L37.6 7l1.2-3.8Z" fill="#07966C" />
-            </svg>
-          </span>
+          <img className="brand-mark" src="/brand/subscout-logo.png" alt="" aria-hidden="true" />
           <span className="logo-wordmark">SubScout</span>
         </a>
       </header>
