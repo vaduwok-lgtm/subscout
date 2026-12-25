@@ -446,6 +446,15 @@ function App() {
   useEffect(() => { localStorage.setItem(PAYMENTS_KEY, JSON.stringify(payments)) }, [payments])
   useEffect(() => { localStorage.setItem(PENDING_KEY, JSON.stringify(pendingReviews)) }, [pendingReviews])
   useEffect(() => { localStorage.setItem(EVENTS_KEY, JSON.stringify(subscriptionEvents)) }, [subscriptionEvents])
+
+  // Remove reminders left behind by subscriptions that no longer exist or are inactive.
+  useEffect(() => {
+    const activeSubscriptionIds = new Set(subscriptions.filter(item => item.active !== false).map(item => item.id))
+    setPendingReviews(prev => {
+      const validReviews = prev.filter(item => activeSubscriptionIds.has(item.subscriptionId))
+      return validReviews.length === prev.length ? prev : validReviews
+    })
+  }, [subscriptions])
   useEffect(() => { setReviewDismissed(false) }, [pendingReviews.length])
 
   // Обработка наступивших дат. Напоминание, показанное в день списания,
@@ -453,10 +462,12 @@ function App() {
   // а приложение не показывало напоминание в этот день, платёж попадёт в список пропущенных.
   useEffect(() => {
     const today = todayKey
-    const pendingIds = new Set(pendingReviews.map(item => item.id))
+    const activeSubscriptionIds = new Set(subscriptions.filter(item => item.active !== false).map(item => item.id))
+    const validPendingReviews = pendingReviews.filter(item => activeSubscriptionIds.has(item.subscriptionId))
+    const pendingIds = new Set(validPendingReviews.map(item => item.id))
     const paymentIds = new Set(payments.map(item => item.id))
     const additions: PendingReview[] = []
-    const maturedTodayReviews = pendingReviews.filter(item => item.status === 'today' && item.dueDate < today)
+    const maturedTodayReviews = validPendingReviews.filter(item => item.status === 'today' && item.dueDate < today)
     const maturedIds = new Set(maturedTodayReviews.map(item => item.id))
     const maturedPayments: Payment[] = maturedTodayReviews
       .filter(item => !paymentIds.has(item.id))
