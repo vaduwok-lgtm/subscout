@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
   Bell, Home, Search, CalendarDays, Settings,
-  Plus, ChevronRight, Music2, Cloud, X,
+  Plus, ChevronRight, ChevronLeft, Music2, Cloud, X,
   ChartNoAxesColumnIncreasing, ArrowRight,
   SlidersHorizontal, Pencil, Trash2, CheckCircle2, Download, Database, Info, BellRing,
   CalendarPlus,
@@ -147,6 +147,11 @@ function addPeriodToDate(value: string, period: string, anchorDay?: number, anch
 function monthLabel(value: string) {
   const [year, month] = value.split('-').map(Number)
   return new Date(year, month - 1, 1).toLocaleDateString('ru-RU', { month: 'long', year: 'numeric' })
+}
+
+function calendarDateLabel(value: string) {
+  const [year, month, day] = value.split('-').map(Number)
+  return new Date(year, month - 1, day, 12).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })
 }
 
 const categories: Category[] = [
@@ -402,6 +407,9 @@ function App() {
   const [subscriptionCategory, setSubscriptionCategory] = useState('Все')
   const [sortBy, setSortBy] = useState('date')
   const [showFilters, setShowFilters] = useState(false)
+  const [subscriptionView, setSubscriptionView] = useState<'list' | 'calendar'>('list')
+  const [calendarMonth, setCalendarMonth] = useState(() => localDateISO().slice(0, 7))
+  const [selectedCalendarDate, setSelectedCalendarDate] = useState(() => localDateISO())
   const [toast, setToast] = useState<{ id: number; message: string } | null>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [settings, setSettings] = useState<AppSettings>(loadSettings)
@@ -586,6 +594,42 @@ function App() {
     })
   }, [activeSubscriptions, subscriptionQuery, subscriptionCategory, sortBy])
 
+  const calendarPayments = useMemo(() => {
+    const [year, month] = calendarMonth.split('-').map(Number)
+    const monthStart = calendarMonth + '-01'
+    const monthEnd = calendarMonth + '-' + String(new Date(year, month, 0).getDate()).padStart(2, '0')
+    const result: Record<string, Subscription[]> = {}
+    activeSubscriptions.forEach(subscription => {
+      let cursor = subscription.date
+      let guard = 0
+      while (cursor < monthStart && guard < 600) {
+        cursor = addPeriodToDate(cursor, subscription.period, subscription.billingDay, subscription.billingMonth)
+        guard += 1
+      }
+      while (cursor <= monthEnd && guard < 700) {
+        if (cursor >= monthStart) result[cursor] = [...(result[cursor] || []), subscription]
+        const next = addPeriodToDate(cursor, subscription.period, subscription.billingDay, subscription.billingMonth)
+        if (next <= cursor) break
+        cursor = next
+        guard += 1
+      }
+    })
+    return result
+  }, [activeSubscriptions, calendarMonth])
+
+  const calendarCells = useMemo(() => {
+    const [year, month] = calendarMonth.split('-').map(Number)
+    const offset = (new Date(year, month - 1, 1).getDay() + 6) % 7
+    const days = new Date(year, month, 0).getDate()
+    return [...Array.from({ length: offset }, () => null), ...Array.from({ length: days }, (_, i) => calendarMonth + '-' + String(i + 1).padStart(2, '0'))]
+  }, [calendarMonth])
+
+  const calendarMonthTitle = useMemo(() => {
+    const [year, month] = calendarMonth.split('-').map(Number)
+    return new Date(year, month - 1, 1).toLocaleDateString('ru-RU', { month: 'long', year: 'numeric' })
+  }, [calendarMonth])
+  const selectedDaySubscriptions = selectedCalendarDate ? calendarPayments[selectedCalendarDate] || [] : []
+  const selectedDayTotal = selectedDaySubscriptions.reduce((sum, item) => sum + item.price, 0)
   function finishOnboarding() {
     try {
       localStorage.setItem('subscout-onboarding-complete', 'true')
@@ -959,12 +1003,15 @@ function App() {
             setActiveTab('Главная')
           }}
         >
-          Subscout<span>.</span>
+          <span className="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 48 48">
+              <defs><linearGradient id="subscout-mark-gradient" x1="7" y1="6" x2="40" y2="43" gradientUnits="userSpaceOnUse"><stop stopColor="#75E9B2" /><stop offset="1" stopColor="#07966C" /></linearGradient></defs>
+              <path d="M34.8 9.5c-2.8-2.1-6.1-3.1-10.2-3.1-8.1 0-13.4 4.1-13.4 10.1 0 5.2 3.5 7.7 11.6 9.6l3.2.8c4.2 1 5.7 1.8 5.7 3.5 0 1.9-2.2 3.1-5.8 3.1-4.1 0-7.9-1.5-11.1-4.2l-5.1 6.1c4.2 3.6 9.7 5.5 16 5.5 8.7 0 14.4-4.1 14.4-10.5 0-5.1-3.4-7.9-11.4-9.8l-3.5-.8c-4.1-1-5.6-1.8-5.6-3.4 0-1.6 1.9-2.7 5-2.7 3.4 0 6.5 1 9.3 3.1l4.9-6.3Z" fill="url(#subscout-mark-gradient)" />
+              <path d="M38.8 3.2 40 7l3.8 1.2L40 9.4l-1.2 3.8-1.2-3.8-3.8-1.2L37.6 7l1.2-3.8Z" fill="#07966C" />
+            </svg>
+          </span>
+          <span className="logo-wordmark">SubScout</span>
         </a>
-
-        <button className="notification-button" aria-label="Уведомления">
-          <Bell size={20} />
-        </button>
       </header>
 
       <main className="dashboard">
@@ -1215,104 +1262,101 @@ function App() {
             <div className="welcome">
               <div>
                 <p className="eyebrow">ТВОИ СЕРВИСЫ</p>
-                <h1>Подписки</h1>
+                <h1>Мои подписки</h1>
                 <p className="welcome-caption">Все твои активные подписки в одном месте</p>
               </div>
             </div>
-
-            <section className="expense-card subscriptions-summary">
-              <p className="card-label">Общие расходы в месяц</p>
-              <h2>{settings.showAmounts ? `${Math.round(total).toLocaleString('ru-RU')} ₽` : '••••'}</h2>
-              <p className="subscription-count">
-                {activeSubscriptions.length} {getSubscriptionCountLabel(activeSubscriptions.length)}
-              </p>
-            </section>
-
-            <div className="section-title">
+            <div className="section-title subscriptions-heading">
               <div>
-                <h3>Мои подписки</h3>
-                <p>{filteredSubscriptions.length} из {activeSubscriptions.length} сервисов</p>
+                <h3>{subscriptionView === 'list' ? 'Список подписок' : 'Календарь списаний'}</h3>
+                <p>{subscriptionView === 'list' ? `${filteredSubscriptions.length} из ${activeSubscriptions.length} сервисов` : 'Предстоящие платежи по датам'}</p>
               </div>
-
-              <button
-                className={`filter-button ${showFilters ? 'filter-active' : ''}`}
-                onClick={() => setShowFilters(prev => !prev)}
-                aria-label="Настройки фильтров"
-              >
-                <SlidersHorizontal size={18} />
-              </button>
-            </div>
-
-            <div className="search-field">
-              <Search size={20} />
-              <input
-                value={subscriptionQuery}
-                onChange={e => setSubscriptionQuery(e.target.value)}
-                placeholder="Поиск по подпискам"
-              />
-              {subscriptionQuery && (
-                <button onClick={() => setSubscriptionQuery('')}>
-                  <X size={18} />
+              <div className="subscription-view-toggle" role="group" aria-label="Режим просмотра подписок">
+                <button className={subscriptionView === 'list' ? 'selected' : ''} onClick={() => setSubscriptionView('list')} aria-pressed={subscriptionView === 'list'}>
+                  <SlidersHorizontal size={17} /><span>Список</span>
                 </button>
-              )}
-            </div>
-
-            {showFilters && (
-              <div className="filter-panel">
-                <label>
-                  Сортировка
-                  <select value={sortBy} onChange={e => setSortBy(e.target.value)}>
-                    <option value="date">По дате списания</option>
-                    <option value="name">По названию</option>
-                    <option value="price">По стоимости</option>
-                  </select>
-                </label>
-              </div>
-            )}
-
-            <div className="category-list subscription-category-list">
-              {availableCategories.map(item => (
-                <button
-                  key={item}
-                  className={
-                    subscriptionCategory === item
-                      ? 'category-chip selected'
-                      : 'category-chip'
-                  }
-                  onClick={() => setSubscriptionCategory(item)}
-                >
-                  {item}
+                <button className={subscriptionView === 'calendar' ? 'selected' : ''} onClick={() => setSubscriptionView('calendar')} aria-pressed={subscriptionView === 'calendar'}>
+                  <CalendarDays size={17} /><span>Календарь</span>
                 </button>
-              ))}
-            </div>
-
-            {filteredSubscriptions.length > 0 ? (
-              <div className="subscription-list">
-                {filteredSubscriptions.map(subscriptionCard)}
               </div>
+            </div>
+            {subscriptionView === 'list' ? (
+              <>
+                <div className="search-field">
+                  <Search size={20} />
+                  <input value={subscriptionQuery} onChange={e => setSubscriptionQuery(e.target.value)} placeholder="Поиск по подпискам" />
+                  {subscriptionQuery && <button onClick={() => setSubscriptionQuery('')} aria-label="Очистить поиск"><X size={18} /></button>}
+                </div>
+                <div className="subscription-list-tools">
+                  <div className="category-list subscription-category-list">
+                    {availableCategories.map(item => (
+                      <button key={item} className={subscriptionCategory === item ? 'category-chip selected' : 'category-chip'} onClick={() => setSubscriptionCategory(item)}>{item}</button>
+                    ))}
+                  </div>
+                  <button className={`filter-button ${showFilters ? 'filter-active' : ''}`} onClick={() => setShowFilters(prev => !prev)} aria-label="Настройки сортировки" aria-expanded={showFilters}>
+                    <SlidersHorizontal size={18} />
+                  </button>
+                </div>
+                {showFilters && <div className="filter-panel"><label>Сортировка<select value={sortBy} onChange={e => setSortBy(e.target.value)}><option value="date">По дате списания</option><option value="name">По названию</option><option value="price">По стоимости</option></select></label></div>}
+                {filteredSubscriptions.length > 0 ? (
+                  <div className="subscription-list">{filteredSubscriptions.map(subscriptionCard)}</div>
+                ) : (
+                  <div className="empty-search">
+                    <CalendarDays size={30} />
+                    <strong>{activeSubscriptions.length === 0 ? 'У тебя пока нет подписок' : 'Ничего не найдено'}</strong>
+                    <span>{activeSubscriptions.length === 0 ? 'Добавь первый сервис, чтобы начать вести учёт.' : 'Попробуй изменить поисковый запрос или категорию.'}</span>
+                  </div>
+                )}
+              </>
             ) : (
-              <div className="empty-search">
-                <CalendarDays size={30} />
-                <strong>
-                  {activeSubscriptions.length === 0
-                    ? 'У тебя пока нет подписок'
-                    : 'Ничего не найдено'}
-                </strong>
-                <span>
-                  {activeSubscriptions.length === 0
-                    ? 'Добавь первый сервис, чтобы начать вести учёт.'
-                    : 'Попробуй изменить поисковый запрос или категорию.'}
-                </span>
+              <div className="subscription-calendar">
+                <div className="calendar-month-heading">
+                  <div><span>ПЛАТЕЖИ ПО МЕСЯЦАМ</span><h3>{calendarMonthTitle}</h3></div>
+                  <div className="calendar-month-controls">
+                    <button onClick={() => { const [y,m] = calendarMonth.split('-').map(Number); const d = new Date(y,m-2,1); setCalendarMonth(d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')); setSelectedCalendarDate('') }} aria-label="Предыдущий месяц"><ChevronLeft size={18}/></button>
+                    <button onClick={() => { const [y,m] = calendarMonth.split('-').map(Number); const d = new Date(y,m,1); setCalendarMonth(d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')); setSelectedCalendarDate('') }} aria-label="Следующий месяц"><ChevronRight size={18}/></button>
+                  </div>
+                </div>
+                <div className="calendar-weekdays" aria-hidden="true">{['ПН','ВТ','СР','ЧТ','ПТ','СБ','ВС'].map(day => <span key={day}>{day}</span>)}</div>
+                <div className="calendar-grid">
+                  {calendarCells.map((date,index) => {
+                    if (!date) return <span className="calendar-empty-cell" key={`empty-${index}`} />
+                    const daySubscriptions = calendarPayments[date] || []
+                    const isToday = date === todayKey
+                    const isSelected = date === selectedCalendarDate
+                    return (
+                      <button key={date} className={`calendar-day ${isToday ? 'today' : ''} ${isSelected ? 'selected' : ''} ${daySubscriptions.length ? 'has-payments' : ''}`} onClick={() => setSelectedCalendarDate(current => current === date ? '' : date)} aria-pressed={isSelected} aria-label={`${calendarDateLabel(date)}${daySubscriptions.length ? `, списаний: ${daySubscriptions.length}` : ', списаний нет'}`}>
+                        <span>{Number(date.slice(-2))}</span>{daySubscriptions.length > 0 && <i />}
+                      </button>
+                    )
+                  })}
+                </div>
+                <div className="calendar-legend"><span><i /> День с запланированными списаниями</span><span><b /> Сегодня</span></div>
+                {selectedCalendarDate && (
+                  <div className="calendar-day-details">
+                    <div className="calendar-day-details-heading">
+                      <div><span>ВЫБРАННАЯ ДАТА</span><h4>{calendarDateLabel(selectedCalendarDate)}</h4></div>
+                      <button onClick={() => setSelectedCalendarDate('')} aria-label="Закрыть детали даты"><X size={18}/></button>
+                    </div>
+                    {selectedDaySubscriptions.length > 0 ? (
+                      <>
+                        <div className="calendar-payment-list">
+                          {selectedDaySubscriptions.map(item => (
+                            <button className="calendar-payment-row" key={item.id} onClick={() => setSelected(item)}>
+                              <span className="service-icon" style={{ backgroundColor: item.color }}><ServiceIcon icon={item.icon} logoDomain={item.logoDomain} /></span>
+                              <span className="calendar-payment-copy"><strong>{item.name}</strong><small>{item.plan || item.category}</small></span>
+                              <strong>{settings.showAmounts ? `${item.price.toLocaleString('ru-RU')} ₽` : '••••'}</strong><ChevronRight size={16}/>
+                            </button>
+                          ))}
+                        </div>
+                        <div className="calendar-day-total"><span>Всего за день</span><strong>{settings.showAmounts ? `${selectedDayTotal.toLocaleString('ru-RU')} ₽` : '••••'}</strong></div>
+                      </>
+                    ) : <p className="calendar-no-payments">На эту дату списаний не запланировано.</p>}
+                  </div>
+                )}
               </div>
             )}
-
-            <button
-              className="add-subscription floating-add-button"
-              onClick={() => setActiveTab('Поиск')}
-            >
-              <Plus size={19} />
-              Добавить подписку
-            </button>
+            <button className="add-subscription floating-add-button" onClick={() => setActiveTab('Поиск')}><Plus size={19}/>Добавить подписку</button>
           </section>
         )}
 
