@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
   Bell, Home, Search, CalendarDays, Settings,
-  Plus, ChevronRight, Music2, Cloud, X,
+  Plus, ChevronRight, ChevronLeft, Music2, Cloud, X,
   ChartNoAxesColumnIncreasing, ArrowRight,
   SlidersHorizontal, Pencil, Trash2, CheckCircle2, Download, Database, Info, BellRing,
   CalendarPlus,
@@ -80,6 +80,19 @@ type SubscriptionEvent = {
 }
 
 const STORAGE_KEY = 'subscout-subscriptions'
+const APP_VERSION = '1.1.0'
+const VERSION_HISTORY = [{
+  version: '1.1.0',
+  date: '25 декабря 2026',
+  title: 'Больше контроля над подписками',
+  changes: [
+    'Добавлен календарь ожидаемых списаний с просмотром платежей по выбранной дате.',
+    'Обновлён раздел «Мои подписки»: список стал компактнее, без повторения сводки с главной.',
+    'Добавлен фирменный логотип SubScout, а также обновлены иконки приложения и браузера.',
+  ],
+}]
+const LAST_SEEN_VERSION_KEY = 'subscout-last-seen-version'
+
 const SETTINGS_KEY = 'subscout-settings'
 const PAYMENTS_KEY = 'subscout-payments'
 const PENDING_KEY = 'subscout-pending-reviews'
@@ -147,6 +160,11 @@ function addPeriodToDate(value: string, period: string, anchorDay?: number, anch
 function monthLabel(value: string) {
   const [year, month] = value.split('-').map(Number)
   return new Date(year, month - 1, 1).toLocaleDateString('ru-RU', { month: 'long', year: 'numeric' })
+}
+
+function calendarDateLabel(value: string) {
+  const [year, month, day] = value.split('-').map(Number)
+  return new Date(year, month - 1, day, 12).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })
 }
 
 const categories: Category[] = [
@@ -382,6 +400,8 @@ function App() {
     }
   })
   const [onboardingStep, setOnboardingStep] = useState(0)
+  const [showWhatsNew, setShowWhatsNew] = useState(false)
+  const [showVersionHistory, setShowVersionHistory] = useState(false)
   const [subscriptions, setSubscriptions] = useState<Subscription[]>(loadSubscriptions)
   const [selected, setSelected] = useState<Subscription | null>(null)
   const [adding, setAdding] = useState(false)
@@ -402,9 +422,28 @@ function App() {
   const [subscriptionCategory, setSubscriptionCategory] = useState('Все')
   const [sortBy, setSortBy] = useState('date')
   const [showFilters, setShowFilters] = useState(false)
+  const [subscriptionView, setSubscriptionView] = useState<'list' | 'calendar'>('list')
+  const [calendarMonth, setCalendarMonth] = useState(() => localDateISO().slice(0, 7))
+  const [selectedCalendarDate, setSelectedCalendarDate] = useState(() => localDateISO())
   const [toast, setToast] = useState<{ id: number; message: string } | null>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [settings, setSettings] = useState<AppSettings>(loadSettings)
+
+  useEffect(() => {
+    if (showOnboarding) return
+    try {
+      if (localStorage.getItem(LAST_SEEN_VERSION_KEY) !== APP_VERSION) setShowWhatsNew(true)
+    } catch (error) {
+      console.error('Не удалось проверить версию приложения:', error)
+    }
+  }, [showOnboarding])
+
+  function closeWhatsNew() {
+    try { localStorage.setItem(LAST_SEEN_VERSION_KEY, APP_VERSION) }
+    catch (error) { console.error('Не удалось сохранить просмотр версии:', error) }
+    setShowWhatsNew(false)
+  }
+
   const [confirmClearData, setConfirmClearData] = useState(false)
   const [addedSubscription, setAddedSubscription] = useState<Subscription | null>(null)
   const [payments, setPayments] = useState<Payment[]>(() => readStoredArray<Payment>(PAYMENTS_KEY))
@@ -586,6 +625,42 @@ function App() {
     })
   }, [activeSubscriptions, subscriptionQuery, subscriptionCategory, sortBy])
 
+  const calendarPayments = useMemo(() => {
+    const [year, month] = calendarMonth.split('-').map(Number)
+    const monthStart = calendarMonth + '-01'
+    const monthEnd = calendarMonth + '-' + String(new Date(year, month, 0).getDate()).padStart(2, '0')
+    const result: Record<string, Subscription[]> = {}
+    activeSubscriptions.forEach(subscription => {
+      let cursor = subscription.date
+      let guard = 0
+      while (cursor < monthStart && guard < 600) {
+        cursor = addPeriodToDate(cursor, subscription.period, subscription.billingDay, subscription.billingMonth)
+        guard += 1
+      }
+      while (cursor <= monthEnd && guard < 700) {
+        if (cursor >= monthStart) result[cursor] = [...(result[cursor] || []), subscription]
+        const next = addPeriodToDate(cursor, subscription.period, subscription.billingDay, subscription.billingMonth)
+        if (next <= cursor) break
+        cursor = next
+        guard += 1
+      }
+    })
+    return result
+  }, [activeSubscriptions, calendarMonth])
+
+  const calendarCells = useMemo(() => {
+    const [year, month] = calendarMonth.split('-').map(Number)
+    const offset = (new Date(year, month - 1, 1).getDay() + 6) % 7
+    const days = new Date(year, month, 0).getDate()
+    return [...Array.from({ length: offset }, () => null), ...Array.from({ length: days }, (_, i) => calendarMonth + '-' + String(i + 1).padStart(2, '0'))]
+  }, [calendarMonth])
+
+  const calendarMonthTitle = useMemo(() => {
+    const [year, month] = calendarMonth.split('-').map(Number)
+    return new Date(year, month - 1, 1).toLocaleDateString('ru-RU', { month: 'long', year: 'numeric' })
+  }, [calendarMonth])
+  const selectedDaySubscriptions = selectedCalendarDate ? calendarPayments[selectedCalendarDate] || [] : []
+  const selectedDayTotal = selectedDaySubscriptions.reduce((sum, item) => sum + item.price, 0)
   function finishOnboarding() {
     try {
       localStorage.setItem('subscout-onboarding-complete', 'true')
@@ -950,6 +1025,43 @@ function App() {
           </div>
         </div>
       )}
+
+      {showWhatsNew && !showOnboarding && (
+        <div className="release-overlay" role="dialog" aria-modal="true" aria-labelledby="release-title">
+          <div className="release-card">
+            <div className="release-brand-mark"><img src="/brand/subscout-logo.png" alt="" /></div>
+            <p className="release-eyebrow">ОБНОВЛЕНИЕ SUBSCOUT · ВЕРСИЯ {APP_VERSION}</p>
+            <h2 id="release-title">{VERSION_HISTORY[0].title}</h2>
+            <p className="release-date">{VERSION_HISTORY[0].date}</p>
+            <ul className="release-changes">
+              {VERSION_HISTORY[0].changes.map(change => <li key={change}>{change}</li>)}
+            </ul>
+            <button className="release-confirm" onClick={closeWhatsNew}>Всё понятно</button>
+          </div>
+        </div>
+      )}
+
+      {showVersionHistory && (
+        <div className="release-overlay" role="dialog" aria-modal="true" aria-labelledby="history-title">
+          <div className="release-card release-history-card">
+            <div className="release-history-heading">
+              <div><p className="release-eyebrow">SUBSCOUT</p><h2 id="history-title">История обновлений</h2></div>
+              <button className="release-close" onClick={() => setShowVersionHistory(false)} aria-label="Закрыть историю обновлений"><X size={20}/></button>
+            </div>
+            <div className="release-history-list">
+              {VERSION_HISTORY.map(release => (
+                <article className="release-history-item" key={release.version}>
+                  <div className="release-history-meta"><strong>Версия {release.version}</strong><span>{release.date}</span></div>
+                  <h3>{release.title}</h3>
+                  <ul>{release.changes.map(change => <li key={change}>{change}</li>)}</ul>
+                </article>
+              ))}
+            </div>
+            <button className="release-confirm release-history-done" onClick={() => setShowVersionHistory(false)}>Закрыть</button>
+          </div>
+        </div>
+      )}
+
       <header className="topbar">
         <a
           className="logo"
@@ -959,12 +1071,9 @@ function App() {
             setActiveTab('Главная')
           }}
         >
-          Subscout<span>.</span>
+          <img className="brand-mark" src="/brand/subscout-logo.png" alt="" aria-hidden="true" />
+          <span className="logo-wordmark">SubScout</span>
         </a>
-
-        <button className="notification-button" aria-label="Уведомления">
-          <Bell size={20} />
-        </button>
       </header>
 
       <main className="dashboard">
@@ -1215,104 +1324,101 @@ function App() {
             <div className="welcome">
               <div>
                 <p className="eyebrow">ТВОИ СЕРВИСЫ</p>
-                <h1>Подписки</h1>
+                <h1>Мои подписки</h1>
                 <p className="welcome-caption">Все твои активные подписки в одном месте</p>
               </div>
             </div>
-
-            <section className="expense-card subscriptions-summary">
-              <p className="card-label">Общие расходы в месяц</p>
-              <h2>{settings.showAmounts ? `${Math.round(total).toLocaleString('ru-RU')} ₽` : '••••'}</h2>
-              <p className="subscription-count">
-                {activeSubscriptions.length} {getSubscriptionCountLabel(activeSubscriptions.length)}
-              </p>
-            </section>
-
-            <div className="section-title">
+            <div className="section-title subscriptions-heading">
               <div>
-                <h3>Мои подписки</h3>
-                <p>{filteredSubscriptions.length} из {activeSubscriptions.length} сервисов</p>
+                <h3>{subscriptionView === 'list' ? 'Список подписок' : 'Календарь списаний'}</h3>
+                <p>{subscriptionView === 'list' ? `${filteredSubscriptions.length} из ${activeSubscriptions.length} сервисов` : 'Предстоящие платежи по датам'}</p>
               </div>
-
-              <button
-                className={`filter-button ${showFilters ? 'filter-active' : ''}`}
-                onClick={() => setShowFilters(prev => !prev)}
-                aria-label="Настройки фильтров"
-              >
-                <SlidersHorizontal size={18} />
-              </button>
-            </div>
-
-            <div className="search-field">
-              <Search size={20} />
-              <input
-                value={subscriptionQuery}
-                onChange={e => setSubscriptionQuery(e.target.value)}
-                placeholder="Поиск по подпискам"
-              />
-              {subscriptionQuery && (
-                <button onClick={() => setSubscriptionQuery('')}>
-                  <X size={18} />
+              <div className="subscription-view-toggle" role="group" aria-label="Режим просмотра подписок">
+                <button className={subscriptionView === 'list' ? 'selected' : ''} onClick={() => setSubscriptionView('list')} aria-pressed={subscriptionView === 'list'}>
+                  <SlidersHorizontal size={17} /><span>Список</span>
                 </button>
-              )}
-            </div>
-
-            {showFilters && (
-              <div className="filter-panel">
-                <label>
-                  Сортировка
-                  <select value={sortBy} onChange={e => setSortBy(e.target.value)}>
-                    <option value="date">По дате списания</option>
-                    <option value="name">По названию</option>
-                    <option value="price">По стоимости</option>
-                  </select>
-                </label>
-              </div>
-            )}
-
-            <div className="category-list subscription-category-list">
-              {availableCategories.map(item => (
-                <button
-                  key={item}
-                  className={
-                    subscriptionCategory === item
-                      ? 'category-chip selected'
-                      : 'category-chip'
-                  }
-                  onClick={() => setSubscriptionCategory(item)}
-                >
-                  {item}
+                <button className={subscriptionView === 'calendar' ? 'selected' : ''} onClick={() => setSubscriptionView('calendar')} aria-pressed={subscriptionView === 'calendar'}>
+                  <CalendarDays size={17} /><span>Календарь</span>
                 </button>
-              ))}
-            </div>
-
-            {filteredSubscriptions.length > 0 ? (
-              <div className="subscription-list">
-                {filteredSubscriptions.map(subscriptionCard)}
               </div>
+            </div>
+            {subscriptionView === 'list' ? (
+              <>
+                <div className="search-field">
+                  <Search size={20} />
+                  <input value={subscriptionQuery} onChange={e => setSubscriptionQuery(e.target.value)} placeholder="Поиск по подпискам" />
+                  {subscriptionQuery && <button onClick={() => setSubscriptionQuery('')} aria-label="Очистить поиск"><X size={18} /></button>}
+                </div>
+                <div className="subscription-list-tools">
+                  <div className="category-list subscription-category-list">
+                    {availableCategories.map(item => (
+                      <button key={item} className={subscriptionCategory === item ? 'category-chip selected' : 'category-chip'} onClick={() => setSubscriptionCategory(item)}>{item}</button>
+                    ))}
+                  </div>
+                  <button className={`filter-button ${showFilters ? 'filter-active' : ''}`} onClick={() => setShowFilters(prev => !prev)} aria-label="Настройки сортировки" aria-expanded={showFilters}>
+                    <SlidersHorizontal size={18} />
+                  </button>
+                </div>
+                {showFilters && <div className="filter-panel"><label>Сортировка<select value={sortBy} onChange={e => setSortBy(e.target.value)}><option value="date">По дате списания</option><option value="name">По названию</option><option value="price">По стоимости</option></select></label></div>}
+                {filteredSubscriptions.length > 0 ? (
+                  <div className="subscription-list">{filteredSubscriptions.map(subscriptionCard)}</div>
+                ) : (
+                  <div className="empty-search">
+                    <CalendarDays size={30} />
+                    <strong>{activeSubscriptions.length === 0 ? 'У тебя пока нет подписок' : 'Ничего не найдено'}</strong>
+                    <span>{activeSubscriptions.length === 0 ? 'Добавь первый сервис, чтобы начать вести учёт.' : 'Попробуй изменить поисковый запрос или категорию.'}</span>
+                  </div>
+                )}
+              </>
             ) : (
-              <div className="empty-search">
-                <CalendarDays size={30} />
-                <strong>
-                  {activeSubscriptions.length === 0
-                    ? 'У тебя пока нет подписок'
-                    : 'Ничего не найдено'}
-                </strong>
-                <span>
-                  {activeSubscriptions.length === 0
-                    ? 'Добавь первый сервис, чтобы начать вести учёт.'
-                    : 'Попробуй изменить поисковый запрос или категорию.'}
-                </span>
+              <div className="subscription-calendar">
+                <div className="calendar-month-heading">
+                  <div><span>ПЛАТЕЖИ ПО МЕСЯЦАМ</span><h3>{calendarMonthTitle}</h3></div>
+                  <div className="calendar-month-controls">
+                    <button onClick={() => { const [y,m] = calendarMonth.split('-').map(Number); const d = new Date(y,m-2,1); setCalendarMonth(d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')); setSelectedCalendarDate('') }} aria-label="Предыдущий месяц"><ChevronLeft size={18}/></button>
+                    <button onClick={() => { const [y,m] = calendarMonth.split('-').map(Number); const d = new Date(y,m,1); setCalendarMonth(d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')); setSelectedCalendarDate('') }} aria-label="Следующий месяц"><ChevronRight size={18}/></button>
+                  </div>
+                </div>
+                <div className="calendar-weekdays" aria-hidden="true">{['ПН','ВТ','СР','ЧТ','ПТ','СБ','ВС'].map(day => <span key={day}>{day}</span>)}</div>
+                <div className="calendar-grid">
+                  {calendarCells.map((date,index) => {
+                    if (!date) return <span className="calendar-empty-cell" key={`empty-${index}`} />
+                    const daySubscriptions = calendarPayments[date] || []
+                    const isToday = date === todayKey
+                    const isSelected = date === selectedCalendarDate
+                    return (
+                      <button key={date} className={`calendar-day ${isToday ? 'today' : ''} ${isSelected ? 'selected' : ''} ${daySubscriptions.length ? 'has-payments' : ''}`} onClick={() => setSelectedCalendarDate(current => current === date ? '' : date)} aria-pressed={isSelected} aria-label={`${calendarDateLabel(date)}${daySubscriptions.length ? `, списаний: ${daySubscriptions.length}` : ', списаний нет'}`}>
+                        <span>{Number(date.slice(-2))}</span>{daySubscriptions.length > 0 && <i />}
+                      </button>
+                    )
+                  })}
+                </div>
+                <div className="calendar-legend"><span><i /> День с запланированными списаниями</span><span><b /> Сегодня</span></div>
+                {selectedCalendarDate && (
+                  <div className="calendar-day-details">
+                    <div className="calendar-day-details-heading">
+                      <div><span>ВЫБРАННАЯ ДАТА</span><h4>{calendarDateLabel(selectedCalendarDate)}</h4></div>
+                      <button onClick={() => setSelectedCalendarDate('')} aria-label="Закрыть детали даты"><X size={18}/></button>
+                    </div>
+                    {selectedDaySubscriptions.length > 0 ? (
+                      <>
+                        <div className="calendar-payment-list">
+                          {selectedDaySubscriptions.map(item => (
+                            <button className="calendar-payment-row" key={item.id} onClick={() => setSelected(item)}>
+                              <span className="service-icon" style={{ backgroundColor: item.color }}><ServiceIcon icon={item.icon} logoDomain={item.logoDomain} /></span>
+                              <span className="calendar-payment-copy"><strong>{item.name}</strong><small>{item.plan || item.category}</small></span>
+                              <strong>{settings.showAmounts ? `${item.price.toLocaleString('ru-RU')} ₽` : '••••'}</strong><ChevronRight size={16}/>
+                            </button>
+                          ))}
+                        </div>
+                        <div className="calendar-day-total"><span>Всего за день</span><strong>{settings.showAmounts ? `${selectedDayTotal.toLocaleString('ru-RU')} ₽` : '••••'}</strong></div>
+                      </>
+                    ) : <p className="calendar-no-payments">На эту дату списаний не запланировано.</p>}
+                  </div>
+                )}
               </div>
             )}
-
-            <button
-              className="add-subscription floating-add-button"
-              onClick={() => setActiveTab('Поиск')}
-            >
-              <Plus size={19} />
-              Добавить подписку
-            </button>
+            <button className="add-subscription floating-add-button" onClick={() => setActiveTab('Поиск')}><Plus size={19}/>Добавить подписку</button>
           </section>
         )}
 
@@ -1504,8 +1610,12 @@ function App() {
               </div>
               <div className="settings-row">
                 <div className="settings-row-copy"><strong>SubScout</strong><span>Менеджер подписок</span></div>
-                <span className="settings-value">Учебный проект</span>
+                <span className="settings-value">Версия {APP_VERSION}</span>
               </div>
+              <button className="settings-action-row" onClick={() => setShowVersionHistory(true)}>
+                <span><History size={18} /><span><strong>История обновлений</strong><small>Новые функции и улучшения приложения</small></span></span>
+                <ChevronRight size={18} />
+              </button>
             </section>
           </section>
         )}

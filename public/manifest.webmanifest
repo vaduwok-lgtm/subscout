@@ -1,0 +1,17 @@
+{
+  "name": "SubScout — подписки под контролем",
+  "short_name": "SubScout",
+  "description": "Управляй подписками и контролируй регулярные расходы.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f5faf7",
+  "theme_color": "#f5faf7",
+  "icons": [
+    {
+      "src": "/brand/subscout-logo.png",
+      "sizes": "1024x1024",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
