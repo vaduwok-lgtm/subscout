@@ -2104,3 +2104,52 @@ button:focus-visible {
 .release-history-item ul { margin:12px 0 0; font-size:12px; }
 .release-history-done { background:#edf7f0; color:#32845d; }
 @media (max-width:600px) { .release-card { padding:24px 21px; border-radius:23px; } .release-card h2 { font-size:22px; } }
+
+/* Home: quiet financial editorial */
+.dashboard:has(.home-intro) { background: transparent; }
+.home-intro { margin: 8px 0 12px; }
+.home-intro .eyebrow { color: #748078; margin-bottom: 0; }
+.home-finance-card { display: grid; grid-template-columns: minmax(0, 1fr) minmax(150px, .55fr); gap: 20px 28px; padding: 27px; background: #fff; border: 1px solid #e7e7df; border-radius: 22px; box-shadow: none; }
+.home-finance-main .card-label { color: #748078; font-size: 13px; font-weight: 700; }
+.home-finance-main h2 { color: #242822; font-size: clamp(42px, 9vw, 58px); letter-spacing: -2.7px; overflow-wrap: anywhere; }
+.home-finance-caption { margin: 7px 0 0; color: #748078; font-size: 13px; }
+.home-finance-fact { align-self: end; padding: 0 0 5px 20px; border-left: 1px solid #e4e6df; display: grid; gap: 7px; }
+.home-finance-fact span { color: #748078; font-size: 12px; line-height: 1.4; }
+.home-finance-fact strong { color: #242822; font-size: 23px; letter-spacing: -.7px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.home-finance-foot { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; gap: 12px; border-top: 1px solid #e7e7df; padding-top: 15px; }
+.home-trend, .home-trend-empty { display: flex; align-items: center; gap: 6px; margin: 0; color: #52745f; font-size: 12px; font-weight: 700; }
+.home-trend.up { color: #a45b48; }
+.home-trend.down { color: #52745f; }
+.home-trend span { color: #748078; font-weight: 500; }
+.home-trend-empty { color: #748078; font-weight: 500; }
+.home-analytics-link { display: inline-flex; align-items: center; gap: 7px; padding: 7px 0; border: 0; background: transparent; color: #3c7655; font: inherit; font-size: 12px; font-weight: 800; white-space: nowrap; }
+.home-analytics-link:hover { color: #242822; }
+.home-upcoming-list { gap: 0; }
+.home-upcoming-row { min-height: 70px; }
+.home-next-date { display: block; white-space: nowrap; color: #91a096; font-size: 11px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.home-upcoming-row .service-info { min-width: 0; }
+.home-upcoming-row .service-info strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-upcoming-row .service-price { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.home-empty-state { padding: 20px 0; color: #748078; font-size: 13px; line-height: 1.55; border-top: 1px solid #e6e7e0; }
+.home-all-subscriptions { padding-bottom: 150px; }
+.catalog-screen, .subscriptions-screen, .settings-screen { animation: subscout-screen-fade-in 180ms ease both; }
+.catalog-screen .search-field, .subscriptions-screen .search-field { background: #fff; border-color: #e7eee9; border-radius: 14px; }
+.catalog-screen .category-chip, .subscriptions-screen .category-chip { min-height: 34px; border-radius: 18px; }
+.catalog-screen .popular-card { border: 1px solid #e8f0ea; border-radius: 15px; box-shadow: none; }
+.catalog-screen .popular-card:active, .subscriptions-screen .subscription-row:active { transform: scale(.985); }
+.subscriptions-screen .subscription-row { border: 1px solid #edf2ee; }
+.settings-group { border-radius: 17px; box-shadow: 0 3px 12px rgba(48,91,65,.025); }
+.settings-danger-row { border-radius: 10px; }
+.settings-switch:focus-visible, .search-field:focus-within, .subscription-view-toggle button:focus-visible { outline: 2px solid #55b98b; outline-offset: 2px; }
+@media (max-width: 600px) {
+  .home-title-break { display: none; }
+  .home-finance-card { grid-template-columns: 1fr; gap: 17px; padding: 22px 19px; }
+  .home-finance-fact { border-left: 0; border-top: 1px solid #e4e6df; padding: 13px 0 0; }
+  .home-finance-foot { align-items: flex-start; flex-direction: column; }
+  .home-upcoming-row { gap: 9px; }
+  .home-next-date { font-size: 10px; }
+}
+
+/* Restore the project canvas color behind all app screens; remove Vite starter frame. */
+body, #root { background: #f8fbf9; }
+#root { border-inline: 0; text-align: left; }
