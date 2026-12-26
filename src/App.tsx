@@ -80,8 +80,18 @@ type SubscriptionEvent = {
 }
 
 const STORAGE_KEY = 'subscout-subscriptions'
-const APP_VERSION = '1.1.0'
+const APP_VERSION = '1.2.0'
 const VERSION_HISTORY = [{
+  version: '1.2.0',
+  date: '26 декабря 2026',
+  title: 'Обновлённая главная SubScout',
+  changes: [
+    'Главная показывает план регулярных списаний отдельно от уже учтённых платежей.',
+    'Добавлено сравнение расходов за одинаковое количество дней текущего и предыдущего месяца.',
+    'На главной доступны ближайшие списания и полный список активных подписок.',
+    'Уточнены стили поиска, списка подписок и настроек.',
+  ],
+}, {
   version: '1.1.0',
   date: '25 декабря 2026',
   title: 'Больше контроля над подписками',
@@ -593,6 +603,25 @@ function App() {
   const spentThisMonth = selectedMonthPayments.reduce((sum, item) => sum + item.amount, 0)
   const spentPreviousMonth = previousMonthPayments.reduce((sum, item) => sum + item.amount, 0)
   const monthChange = spentPreviousMonth > 0 ? (spentThisMonth - spentPreviousMonth) / spentPreviousMonth * 100 : null
+  const currentMonthKey = todayKey.slice(0, 7)
+  const homeMonthPayments = useMemo(() => payments.filter(item => item.date.slice(0, 7) === currentMonthKey), [payments, currentMonthKey])
+  const homePreviousMonthKey = useMemo(() => {
+    const [year, month] = currentMonthKey.split('-').map(Number)
+    const date = new Date(year, month - 2, 1)
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`
+  }, [currentMonthKey])
+  const [currentYear, currentMonth, currentDay] = todayKey.split('-').map(Number)
+  const daysElapsed = currentDay
+  const previousMonthDays = new Date(currentYear, currentMonth - 1, 0).getDate()
+  const comparisonDay = Math.min(daysElapsed, previousMonthDays)
+  const homeComparablePreviousPayments = useMemo(() => payments.filter(item => {
+    const day = Number(item.date.slice(8, 10))
+    return item.date.slice(0, 7) === homePreviousMonthKey && day <= comparisonDay
+  }), [payments, homePreviousMonthKey, comparisonDay])
+  const homeSpent = homeMonthPayments.reduce((sum, item) => sum + item.amount, 0)
+  const homePreviousSpent = homeComparablePreviousPayments.reduce((sum, item) => sum + item.amount, 0)
+  const homeMonthChange = homeSpent > 0 && homePreviousSpent > 0 ? (homeSpent - homePreviousSpent) / homePreviousSpent * 100 : null
+  const upcomingSubscriptions = [...activeSubscriptions].sort((a, b) => dateToInput(a.date).localeCompare(dateToInput(b.date))).slice(0, 3)
   const newSubscriptionsThisMonth = subscriptionEvents.filter(item => item.type === 'created' && item.date.slice(0, 7) === analyticsMonth).length
   const paymentCategoryExpenses = Object.entries(selectedMonthPayments.reduce((result, item) => {
     result[item.category] = (result[item.category] || 0) + item.amount
@@ -1080,46 +1109,39 @@ function App() {
 
         {activeTab === 'Главная' && (
           <>
-            <section className="welcome">
-              <div>
-                <p className="eyebrow">ТВОИ ПОДПИСКИ</p>
-                <h1>Главная</h1>
-              </div>
-              <p className="welcome-caption">Все расходы под контролем</p>
+            <section className="home-intro">
+              <p className="eyebrow">ВАШ ФИНАНСОВЫЙ ОБЗОР</p>
             </section>
 
-            <section className="expense-card">
-              <div className="expense-card-top">
-                <div className="expense-card-main">
-                  <p className="card-label">Расчётные расходы в месяц</p>
-                  <h2>{settings.showAmounts ? `${Math.round(total).toLocaleString('ru-RU')} ₽` : '••••'}</h2>
-                  <p className="subscription-count">
-                    <span className="expense-count-dot" />
-                    {activeSubscriptions.length} {getSubscriptionCountLabel(activeSubscriptions.length)}
+            <section className="expense-card home-finance-card" aria-label="Обзор расходов">
+              <div className="home-finance-main">
+                <p className="card-label">План списаний в этом месяце</p>
+                <h2>{settings.showAmounts ? `${Math.round(total).toLocaleString('ru-RU')} ₽` : '••••'}</h2>
+                <p className="home-finance-caption">Прогноз по {activeSubscriptions.length} активным подпискам</p>
+              </div>
+              <div className="home-finance-fact">
+                <span>Потрачено на подписки в этом месяце</span>
+                <strong>{settings.showAmounts ? `${Math.round(homeSpent).toLocaleString('ru-RU')} ₽` : '••••'}</strong>
+              </div>
+              <div className="home-finance-foot">
+                {homeMonthChange !== null ? (
+                  <p className={`home-trend ${homeMonthChange > 0 ? 'up' : homeMonthChange < 0 ? 'down' : ''}`}>
+                    <TrendingUp size={16} aria-hidden="true" />
+                    {homeMonthChange === 0 ? 'Без изменений' : `${Math.abs(homeMonthChange).toFixed(0)}% ${homeMonthChange > 0 ? 'выше' : 'ниже'}`}
+                    <span> за {daysElapsed} дн. к {comparisonDay} дн. прошлого месяца</span>
                   </p>
-                </div>
+                ) : <p className="home-trend-empty">Сравнение за первые {comparisonDay} дн. появится после платежей в обоих периодах</p>}
+                <button className="home-analytics-link" onClick={() => setActiveTab('Аналитика')}>
+                  Смотреть аналитику <ArrowRight size={16} />
+                </button>
               </div>
-
-              <div className="home-spent-block">
-                <p>Потрачено в этом месяце</p>
-                <strong>{settings.showAmounts ? `${Math.round(payments.filter(item => item.date.slice(0, 7) === localDateISO().slice(0, 7)).reduce((sum, item) => sum + item.amount, 0)).toLocaleString('ru-RU')} ₽` : '••••'}</strong>
-              </div>
-
-              <button
-                className="analytics-button"
-                onClick={() => setActiveTab('Аналитика')}
-              >
-                <ChartNoAxesColumnIncreasing size={18} />
-                Аналитика
-                <ArrowRight size={16} className="analytics-button-arrow" />
-              </button>
             </section>
 
             <section className="content-section">
               <div className="section-title">
                 <div>
                   <h3>Ближайшие списания</h3>
-                  <p>Не пропусти следующий платёж</p>
+                  <p>Следующие по расписанию</p>
                 </div>
 
                 <button className="see-all" onClick={() => setActiveTab('Подписки')}>
@@ -1127,10 +1149,10 @@ function App() {
                 </button>
               </div>
 
-              <div className="subscription-list">
-                {activeSubscriptions.slice(0, 2).map(item => (
+              {upcomingSubscriptions.length ? <div className="subscription-list home-upcoming-list">
+                {upcomingSubscriptions.map(item => (
                   <button
-                    className="subscription-row"
+                    className="subscription-row home-upcoming-row"
                     key={item.id}
                     onClick={() => setSelected(item)}
                   >
@@ -1140,7 +1162,7 @@ function App() {
 
                     <div className="service-info">
                       <strong>{item.name}</strong>
-                      <span>{formatDate(item.date)}</span>
+                      <span className="home-next-date">Следующее списание · {formatDate(item.date)}</span>
                     </div>
 
                     <strong className="service-price">
@@ -1150,45 +1172,26 @@ function App() {
                     <ChevronRight className="row-chevron" size={18} />
                   </button>
                 ))}
-              </div>
+              </div> : <div className="home-empty-state">Ближайших списаний пока нет. Добавьте подписку, чтобы видеть платежи здесь.</div>}
             </section>
 
-            <section className="content-section my-subscriptions">
+            <section className="content-section home-all-subscriptions">
               <div className="section-title">
-                <div>
-                  <h3>Мои подписки</h3>
-                  <p>Все активные сервисы</p>
-                </div>
-
-                <button className="see-all" onClick={() => setActiveTab('Подписки')}>
-                  См. все
-                </button>
+                <div><h3>Мои подписки</h3><p>{activeSubscriptions.length} {getSubscriptionCountLabel(activeSubscriptions.length)}</p></div>
+                <button className="see-all" onClick={() => setActiveTab('Подписки')}>Все подписки</button>
               </div>
-
-              <div className="subscription-list">
-                {activeSubscriptions.map(item => (
-                  <button
-                    className="subscription-row"
-                    key={item.id}
-                    onClick={() => setSelected(item)}
-                  >
+              {activeSubscriptions.length ? <div className="subscription-list">
+                {[...activeSubscriptions].sort((a, b) => dateToInput(a.date).localeCompare(dateToInput(b.date))).map(item => (
+                  <button className="subscription-row" key={item.id} onClick={() => setSelected(item)}>
                     <div className="service-icon" style={{ backgroundColor: item.color }}>
                       <ServiceIcon icon={item.icon} logoDomain={item.logoDomain} />
                     </div>
-
-                    <div className="service-info">
-                      <strong>{item.name}</strong>
-                      <span>{item.plan}</span>
-                    </div>
-
-                    <strong className="service-price">
-                      {settings.showAmounts ? `${item.price.toLocaleString('ru-RU')} ₽` : '••••'}
-                    </strong>
-
+                    <div className="service-info"><strong>{item.name}</strong><span>{item.plan || 'Мой тариф'}</span></div>
+                    <strong className="service-price">{settings.showAmounts ? `${item.price.toLocaleString('ru-RU')} ₽` : '••••'}</strong>
                     <ChevronRight className="row-chevron" size={18} />
                   </button>
                 ))}
-              </div>
+              </div> : <div className="home-empty-state">Активных подписок пока нет. Добавьте подписку, чтобы она появилась в этом списке.</div>}
             </section>
 
             <button
